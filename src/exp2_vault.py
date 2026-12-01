@@ -9,6 +9,7 @@ import cv
 import data
 import evaluate
 import exp2_grid as grid
+import experiment1
 import results_io as io
 from config import SEED, Job
 from features import add_rolling
@@ -47,6 +48,37 @@ def roles_of(declared):
     for role, config in declared.items():
         names[config] = f"{names[config]}, {role}" if config in names else role
     return names
+
+
+def check_openings(log, declared=None):
+    """Stop unless the log holds exactly the openings it may hold: the three baselines and the declared configurations,
+    each at least once, every one at seed 42, and every repeat with the numbers of the first.
+
+    How often a configuration was opened does not matter. Running a stage again adds rows and must change nothing.
+    """
+    if declared is None:
+        from exp2_declared import DECLARED as declared
+    opened = log[log["test_opened"] == True]  # noqa: E712
+    allowed = {f"{MODEL_NAMES[m]}, raw": ("exp1_baseline", {"model": MODEL_NAMES[m], "params": io.params_text(m),
+                                                            "feature_set": experiment1.FEATURE_SET, "seed": SEED})
+               for m in declared}
+    allowed.update({c.label: (EXPERIMENT, Job(c).log_fields()) for roles in declared.values() for c in roles.values()})
+    unexplained = pd.Series(True, index=opened.index)
+    for label, (experiment, fields) in allowed.items():
+        rows = opened[io.same_run(opened, fields, experiment)]
+        if rows.empty:
+            raise RuntimeError(f"{label}: declared, but not opened")
+        if rows[io.TEST_METRICS].isna().any(axis=None):
+            raise RuntimeError(f"{label}: an opening without its metrics")
+        for _, row in rows.iloc[1:].iterrows():
+            wrong = io.differing_metrics(rows.iloc[0], row)
+            if wrong:
+                raise RuntimeError(f"{label}: two openings disagree on {', '.join(wrong)}")
+        unexplained[rows.index] = False
+    if unexplained.any():
+        row = opened[unexplained].iloc[0]
+        raise RuntimeError(f"opened without a declaration: {row['experiment']}, {row['model']}, {row['feature_set']}, "
+                           f"seed {row['seed']}")
 
 
 def run_test(declared=None, store=None, results=None, say=print):

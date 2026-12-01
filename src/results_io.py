@@ -28,7 +28,8 @@ LOG_COLUMNS = ["timestamp", "source", "experiment", "model", "feature_set", "win
 # A run is identified by these. Every choice (statistics, cycle, scaler, selector, k, PCA) is written into
 # feature_set, window_N or params, and the fold assignment into cv_split (empty in Experiment 1).
 IDENTITY = ["model", "feature_set", "window_N", "params", "seed", "cv_split"]
-METRICS = ["cv_rmse", "cv_rmse_fold_sd", "val_rmse", "test_rmse", "nasa_score", "low_rul_rmse", "test_rmse_capped"]
+TEST_METRICS = ["test_rmse", "nasa_score", "low_rul_rmse", "test_rmse_capped"]
+METRICS = ["cv_rmse", "cv_rmse_fold_sd", "val_rmse", *TEST_METRICS]
 
 
 def log_header(path=LOG):
@@ -109,6 +110,12 @@ def latest(log, experiment):
     return rows.drop_duplicates(IDENTITY, keep="last")
 
 
+def differing_metrics(old, new):
+    """The metrics in which two openings of one configuration disagree. Nine digits have to agree."""
+    return [m for m in METRICS if not pd.isna(old[m]) and not pd.isna(new.get(m, np.nan))
+            and not np.isclose(new[m], old[m], rtol=1e-9, atol=0)]
+
+
 def log_opening(row, path=LOG):
     """Log one opening of the test set, and stop if it contradicts an earlier opening of the same configuration.
 
@@ -120,8 +127,7 @@ def log_opening(row, path=LOG):
         log = read_log(path)
         earlier = log[same_run(log, row, row["experiment"]) & (log["test_opened"] == True)]  # noqa: E712
         for _, old in earlier.iterrows():
-            wrong = [m for m in METRICS if not pd.isna(old[m]) and not pd.isna(row.get(m, np.nan))
-                     and not np.isclose(row[m], old[m], rtol=1e-9, atol=0)]
+            wrong = differing_metrics(old, row)
             if wrong:
                 append_log([{**row, "experiment": row["experiment"] + "_mismatch"}], path)
                 found = ", ".join(f"{m} {row[m]!r} (logged {old[m]!r})" for m in wrong)
