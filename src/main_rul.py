@@ -23,15 +23,28 @@ def run_exp1():
 
 
 def run_exp2_cv(force=False, recheck=False):
+    import exp2_report
     import experiment2
     print("Experiment 2: cross-validation on the training engines")
     if recheck:
         experiment2.recheck()
-    else:
-        experiment2.run_cv(force=force)
+        return
+    experiment2.run_cv(force=force)
+    print("Experiment 2: tables and figures")
+    exp2_report.write_tables()
+    exp2_report.write_fitted()
+    exp2_report.figures()
 
 
-STAGES = {"exp1": run_exp1, "exp2-cv": run_exp2_cv}
+def run_exp2_test():
+    import exp2_report
+    import exp2_vault
+    print("Experiment 2: the test set, for the declared configurations")
+    exp2_vault.run_test()
+    exp2_report.write_test_table()
+
+
+STAGES = {"exp1": run_exp1, "exp2-cv": run_exp2_cv, "exp2-test": run_exp2_test}
 
 
 def main(arguments=None):

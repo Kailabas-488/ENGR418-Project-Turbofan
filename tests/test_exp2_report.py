@@ -134,3 +134,41 @@ def test_engineered_labels_name_sensor_symbol_and_statistic():
 def test_permutation_blocks_cover_every_feature_once():
     blocks = [RAW_FEATURES] + [[f"{s}_{b}" for s in KEPT_SENSORS] for b in STATISTICS]
     assert sorted(sum(blocks, [])) == sorted(feature_columns(STATISTICS))
+
+
+def opened_log(tmp_path, skip=None):
+    """A log with the raw openings of Experiment 1 and one opening of every declared configuration, made-up numbers."""
+    from exp2_declared import DECLARED
+    path, value = tmp_path / "log.csv", 1.0
+    rows = []
+    for m, roles in DECLARED.items():
+        rows.append({"source": "t", "experiment": "exp1_baseline", "model": report.MODEL_NAMES[m], "feature_set": "raw",
+                     "params": "x", "seed": 42, "test_opened": True, "cv_rmse": 20.0, **dict.fromkeys(report.TEST_METRICS, 10.0)})
+        for c in report.roles_of(roles):
+            if (m, c.cycle, bool(c.pca or c.selector)) != skip:
+                value += 1
+                rows.append({"source": "t", "experiment": "exp2_test", **Job(c).log_fields(), "test_opened": True,
+                             "cv_rmse": value, **dict.fromkeys(report.TEST_METRICS, value)})
+    io.append_log(rows, path)
+    return path
+
+
+def test_the_test_table_puts_each_logged_number_beside_its_configuration(tmp_path):
+    table = report.test_table(opened_log(tmp_path))
+    assert len(table) == 12 and table["role"].tolist().count("raw") == 3
+    declared = [r for _, r in table.iterrows() if r["role"] != "raw"]
+    assert [r["cv_rmse"] for r in declared] == [float(i) for i in range(2, 11)]
+    for r in declared:
+        assert r["vs_raw_test_rmse"] == pytest.approx(r["test_rmse"] - 10) and r["test_rmse"] == r["cv_rmse"]
+
+
+def test_the_test_table_names_every_configuration_once(tmp_path):
+    table = report.test_table(opened_log(tmp_path))
+    assert table[table["role"] != "raw"].groupby("model")["configuration"].nunique().tolist() == [3, 3, 3]
+    tex = report.test_tex(table)
+    assert tex.count(r"\\") == 12 + 2 and tex.count(r"\addlinespace") == 2 and "PCA 99\\%" in tex
+
+
+def test_a_configuration_that_was_not_opened_stops_the_test_table(tmp_path):
+    with pytest.raises(ValueError, match="not been opened"):
+        report.test_table(opened_log(tmp_path, skip=("RF", True, False)))

@@ -343,6 +343,83 @@ def write_fitted(runs=None):
     io.write_csv(io.RESULTS / "exp2_importance_blocks.csv", pd.concat([p[1] for p in parts]))
 
 
+def describe_config(config):
+    """Short name of a configuration for a one-column table."""
+    if not config.window:
+        return "raw"
+    text = f"N={config.window}, " + ("all" if config.statistics == STATISTICS else "+".join(config.statistics))
+    text += ", cycle" if config.cycle else ""
+    text += f", top {config.k} (RF imp.)" if config.selector == "rf_importance" else ""
+    text += f", top {config.k} (F-test)" if config.selector == "f_regression" else ""
+    return text + (f", PCA {config.pca:.0%}" if config.pca else "")
+
+
+TEST_METRICS = ["val_rmse", "test_rmse", "nasa_score", "low_rul_rmse", "test_rmse_capped"]
+
+
+def opened_row(log, experiment, fields):
+    """The latest logged opening of one run, or None."""
+    rows = log[io.same_run(log, fields, experiment) & (log["test_opened"] == True)]  # noqa: E712
+    return None if rows.empty else rows.iloc[-1]
+
+
+def test_table(log_path=None, declared=None):
+    """Raw (Experiment 1) and every declared configuration: CV, validation and test metrics, from the log only.
+
+    `vs_raw_*` is the configuration minus raw, so a negative value is better. The raw rows use the scaler of Experiment 1,
+    fit on all 100 training engines. The CV difference (`vs_raw`) is not in this table: see exp2_finalists.csv.
+    """
+    if declared is None:
+        from exp2_declared import DECLARED as declared
+    log = io.read_log(log_path or io.LOG)
+    raw_rows = io.latest(log, "exp1_baseline")
+    raw_rows = raw_rows[(raw_rows["test_opened"] == True) & (raw_rows["seed"] == SEED)]  # noqa: E712
+    rows = []
+    for m in declared:
+        raw = raw_rows[raw_rows["model"] == MODEL_NAMES[m]].iloc[0]
+        rows.append({"model": MODEL_NAMES[m], "role": "raw", "configuration": describe_config(grid.raw(m)),
+                     "cv_rmse": raw["cv_rmse"], **{k: raw[k] for k in TEST_METRICS}})
+        for config, roles in roles_of(declared[m]).items():
+            row = opened_row(log, "exp2_test", Job(config).log_fields())
+            if row is None:
+                raise ValueError(f"{config.label} has not been opened yet")
+            rows.append({"model": MODEL_NAMES[m], "role": roles, "configuration": describe_config(config),
+                         "cv_rmse": row["cv_rmse"], **{k: row[k] for k in TEST_METRICS}})
+    table = pd.DataFrame(rows)
+    for k in TEST_METRICS:
+        base = table.groupby("model", sort=False)[k].transform("first")      # raw is the first row of each model
+        table[f"vs_raw_{k}"] = table[k] - base
+    return table
+
+
+def test_tex(table):
+    """Raw and declared configurations per model, one row each, both CV and test."""
+    names = {"raw": "raw", "headline, reduced": "headline, also reduced", "headline": "headline", "all": "all three",
+             "with_cycle": "with cycle", "reduced": "reduced"}
+    lines = [GENERATED, r"\begin{tabular}{@{}llrrrrrr@{}}", r"\toprule",
+             r" & & \multicolumn{2}{c}{Training engines} & \multicolumn{4}{c}{Test engines (last cycle)} \\",
+             r"\cmidrule(lr){3-4} \cmidrule(l){5-8}",
+             r"Model & Configuration & CV & Val. & RMSE & Score & $<$50 & Capped \\", r"\midrule"]
+    for i, (model, part) in enumerate(table.groupby("model", sort=False)):
+        if i:
+            lines.append(r"\addlinespace")
+        for j, (_, r) in enumerate(part.iterrows()):
+            lines.append(" & ".join([
+                cv_short(model) if j == 0 else "",
+                names.get(r.role, r.role).replace("_", " ") + (f" ({r.configuration})" if r.role != "raw" else ""),
+                f"{r.cv_rmse:.2f}", f"{r.val_rmse:.2f}", f"{r.test_rmse:.2f}", f"{r.nasa_score:.1f}",
+                f"{r.low_rul_rmse:.2f}", f"{r.test_rmse_capped:.2f}"]).replace("%", r"\%") + r" \\")
+    return "\n".join(lines + [r"\bottomrule", r"\end{tabular}", ""])
+
+
+def write_test_table(log_path=None, declared=None):
+    """The test-set table. Needs the openings of every declared configuration to be logged."""
+    table = test_table(log_path, declared)
+    io.write_csv(io.RESULTS / "exp2_test.csv", table)
+    io.write_text(io.REPORT_TABLES / "exp2_test.tex", test_tex(table))
+    return table
+
+
 def figures():
     import plots  # here, so that the tables need no plotting backend
     return plots.make_experiment2_figures(*(io.read_csv(io.RESULTS / f"exp2_{name}.csv")
