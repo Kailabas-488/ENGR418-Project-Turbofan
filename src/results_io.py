@@ -84,7 +84,7 @@ def baseline_comparison_tex(table):
              r"\begin{tabular}{@{}llrrrrrr@{}}", r"\toprule",
              r" & & \multicolumn{2}{c}{Training engines} & \multicolumn{4}{c}{Test engines (last cycle)} \\",
              r"\cmidrule(lr){3-4} \cmidrule(l){5-8}",
-             r"Model & Source & Val. & CV & RMSE & Score & RUL$<$50 & Capped \\", r"\midrule"]
+             r"Model & Source & Val. & CV & RMSE & Score & $<$50 & Capped \\", r"\midrule"]
     for _, r in table.iterrows():
         short = "".join(word[0] for word in r["model"].split())
         lines.append(f"{short} & Reported & {_cell(r.reported_val_rmse, 2)} & -- & {_cell(r.reported_test_rmse, 2)} & "
