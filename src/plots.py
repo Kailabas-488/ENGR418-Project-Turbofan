@@ -112,3 +112,94 @@ def make_experiment1_figures(train, importance):
     for name, fig in figures.items():
         save(fig, name)
     return figures
+
+
+# --- Experiment 2 ---
+
+# A model keeps its colour, line style and marker in every figure.
+MODEL_STYLE = {"Linear Regression": ("LR", *SERIES[0], "o"), "Random Forest": ("RF", *SERIES[1], "s"),
+               "Gradient Boosting": ("GB", *SERIES[2], "^")}
+TOP_FEATURES = 15
+
+
+def engineered_label(feature):
+    """`s11_mean` becomes `s11 (Ps30), mean`. Raw readings and settings keep their label."""
+    sensor, _, statistic = feature.partition("_")
+    return f"{feature_label(sensor)}, {statistic}" if statistic else feature_label(feature)
+
+
+def plot_window_sweep(table):
+    """CV RMSE against N, one line per model. The raw features stand at the left end of each line."""
+    with plt.rc_context(STYLE):
+        fig, ax = plt.subplots(figsize=(COLUMN_WIDTH, 2.6), layout="constrained")
+        for name, (short, colour, dash, marker) in MODEL_STYLE.items():
+            part = table[table["model"] == name].assign(N=lambda t: t["window_N"].fillna(0)).sort_values("N")
+            ax.errorbar(part["N"], part["cv_rmse"], yerr=part["vs_best_n_se"], color=colour, linestyle=dash,
+                        marker=marker, markersize=3.5, linewidth=1.2, elinewidth=0.8, capsize=1.5, label=short)
+            chosen = part[part["chosen"] == True]  # noqa: E712  (empty for the raw row)
+            ax.plot(chosen["N"], chosen["cv_rmse"], linestyle="none", marker="o", markersize=9, markerfacecolor="none",
+                    markeredgecolor=INK, markeredgewidth=0.9)
+            ax.annotate(short, (part["N"].iloc[-1], part["cv_rmse"].iloc[-1]), xytext=(7, 0),
+                        textcoords="offset points", va="center")
+        ax.plot([], [], linestyle="none", marker="o", markersize=7, markerfacecolor="none", markeredgecolor=INK,
+                label="chosen N")
+        ax.set_xticks([0, 10, 20, 30, 40, 60, 80, 100], ["raw", "10", "20", "30", "40", "60", "80", "100"])
+        ax.set_xlim(-4, 110)
+        ax.set_xlabel("window length N (cycles)")
+        ax.set_ylabel("CV RMSE (cycles)")
+        fig.legend(loc="outside upper center", ncols=4, frameon=False, handlelength=2.4, columnspacing=1.2)
+    return fig
+
+
+def plot_statistics_ablation(table):
+    """Change in CV RMSE against the raw features, for every combination of statistics."""
+    combinations = [f for f in dict.fromkeys(table["features"]) if f != "raw"]
+    with plt.rc_context(STYLE):
+        fig, ax = plt.subplots(figsize=(COLUMN_WIDTH, 3.0), layout="constrained")
+        for i, (name, (short, colour, _, marker)) in enumerate(MODEL_STYLE.items()):
+            part = table[table["model"] == name].set_index("features").loc[combinations]
+            y = [len(combinations) - 1 - j + (1 - i) * 0.22 for j in range(len(combinations))]
+            n = int(part["window_N"].iloc[0])
+            ax.errorbar(part["vs_raw"], y, xerr=part["vs_raw_se"], color=colour, linestyle="none", marker=marker,
+                        markersize=4, elinewidth=0.9, capsize=1.5, label=f"{short} (N = {n})")
+        ax.axvline(0, color=MUTED, linewidth=0.9)
+        ax.set_yticks(range(len(combinations)), [f.replace("raw + ", "") for f in reversed(combinations)])
+        ax.tick_params(axis="y", length=0)
+        ax.grid(axis="y", visible=False)
+        ax.set_xlabel("CV RMSE minus raw features (cycles)\nmean ± SE of 5 paired folds, left of 0 is better")
+        fig.legend(loc="outside upper center", ncols=3, frameon=False, handletextpad=0.2, columnspacing=1.2)
+    return fig
+
+
+def plot_engineered_importance(table, model="Random Forest", top=TOP_FEATURES):
+    """The features with the largest permutation importance, with both measures side by side."""
+    part = table[table["model"] == model].sort_values("permutation_mean", ascending=False, kind="stable").head(top)[::-1]
+    y = range(len(part))
+    with plt.rc_context(STYLE):
+        fig, (left, right) = plt.subplots(1, 2, figsize=(COLUMN_WIDTH, 3.2), sharey=True, layout="constrained")
+        left.barh(y, part["impurity"], height=0.62, color=SERIES[0][0])
+        right.barh(y, part["permutation_mean"], height=0.62, color=SERIES[0][0], xerr=part["permutation_sd"],
+                   error_kw={"elinewidth": 0.8, "capsize": 1.5, "ecolor": MUTED})
+        for ax, values, errors in ((left, part["impurity"], 0 * part["permutation_sd"]),
+                                   (right, part["permutation_mean"], part["permutation_sd"])):
+            for pos, (value, err) in enumerate(zip(values, errors)):
+                if value > 0.2 * values.max():
+                    ax.text(value + err + 0.02 * values.max(), pos, f"{value:.2f}", va="center", fontsize=6.5)
+            ax.set_xlim(0, values.max() * 1.35)
+            ax.grid(axis="y", visible=False)
+            ax.tick_params(axis="y", length=0)
+        left.set_yticks(list(y), [engineered_label(f) for f in part["feature"]])
+        left.set_title("Impurity", loc="left")
+        right.set_title("Permutation", loc="left")
+        left.set_xlabel("share of total\n(80 fitting engines)")
+        right.set_xlabel("RMSE increase (cycles)\n(20 validation engines)")
+    return fig
+
+
+def make_experiment2_figures(sweep, ablation, importance):
+    figures = {"exp2_window_sweep": plot_window_sweep(sweep),
+               "exp2_statistics_ablation": plot_statistics_ablation(ablation),
+               "exp2_feature_importance": plot_engineered_importance(importance)}
+    for name, fig in figures.items():
+        save(fig, name)
+    return figures
