@@ -1,0 +1,28 @@
+# environment / caches
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
+.DS_Store
+
+# LaTeX build products (the final PDF is tracked)
+report/build/
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.log
+report/*.out
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz
+
+# Not ours to publish: course handouts, other students' work, copyrighted paper
+ENGR 418-Project Launch Session.pdf
+ENGR418-Project Requirements.md
+ENGR_518_Project_Group20/
+reference/nasa/*.pdf
+
+# Private working files
+ENGR418-RUL.pdf
+report/drafts/

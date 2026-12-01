@@ -1,0 +1,56 @@
+% Build:  cd report && latexmk -pdf -outdir=build main.tex
+% Limit:  4 to 6 pages, double column (course requirement).
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+
+\begin{document}
+
+\title{Turbofan Remaining Useful Life Prediction}
+\author{\IEEEauthorblockN{Ian Su}
+\IEEEauthorblockA{School of Engineering, Faculty of Applied Science\\
+The University of British Columbia, Okanagan Campus\\
+ENGR 418 Applied Machine Learning for Engineers}}
+\maketitle
+
+\begin{abstract}
+TODO
+\end{abstract}
+
+\section{Introduction}
+TODO
+
+\section{Related Work}
+TODO: dataset and score \cite{saxena2008damage,saxena2008dataset}, RUL cap \cite{heimes2008rnn},
+baseline \cite{doudou2026saav1},
+closest prior work, which already reports rolling-window features \cite{doudou2026saav2},
+models \cite{breiman2001random,friedman2001greedy,pedregosa2011sklearn}.
+
+\section{Methods}
+\subsection{Dataset and Target}
+TODO
+\subsection{Baselines}
+TODO: protocol reproduced from \cite{doudou2026saav1}
+\subsection{Degradation-Aware Features}
+TODO
+\subsection{Feature Selection and PCA}
+TODO
+\subsection{Evaluation Protocol}
+TODO
+
+\section{Results}
+% Tables: generate into report/tables/*.tex and \input them, so numbers are never typed by hand.
+% \input{tables/comparison.tex}
+TODO: own results beside the reported LSTM \cite{doudou2026saav1} and the published
+rolling-window results \cite{doudou2026saav2}
+
+\section{Conclusion}
+TODO
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

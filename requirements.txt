@@ -1,0 +1,11 @@
+# numpy / pandas / scikit-learn are pinned to the published baseline's versions
+# (reference/xdmanflow_saa_v1/requirements.txt) so its numbers reproduce exactly.
+numpy==2.4.4
+pandas==3.0.2
+scikit-learn==1.8.0
+scipy
+matplotlib
+joblib
+ipykernel
+nbconvert
+pytest
