@@ -215,3 +215,100 @@ def make_experiment2_figures(sweep, ablation, importance):
     for name, fig in figures.items():
         save(fig, name)
     return figures
+
+
+# --- Experiment 3 ---
+
+FAMILY_TITLES = {"A": "A  headline - raw, same model", "B": "B  headline - raw RF (benchmark)",
+                 "C": "C  headline - LSTM", "D": "D  headline - v2, same model type"}
+SHORT_STYLE = {short: (colour, marker) for short, colour, _, marker in MODEL_STYLE.values()}
+
+
+def plot_differences(table):
+    """Forest plot of the RMSE differences of the four families. `table` is results/exp3_differences.csv."""
+    part = table[(table["metric"] == "test_rmse") & (table["family"].isin(FAMILY_TITLES))]
+    ends = part[[f"bca_98.33_{end}" for end in ("low", "high")]]
+    with plt.rc_context(STYLE):
+        fig, ax = plt.subplots(figsize=(COLUMN_WIDTH, 4.0), layout="constrained")
+        y, ticks = 0.0, []
+        for family, title in FAMILY_TITLES.items():
+            ax.text(-0.13, -y, title, transform=ax.get_yaxis_transform(), va="center", ha="left", fontweight="bold",
+                    bbox={"facecolor": "white", "edgecolor": "none", "pad": 1.0}, zorder=4)
+            for _, r in part[part["family"] == family].iterrows():
+                y += 1
+                short = r["A"].split("_")[0]
+                colour, marker = SHORT_STYLE[short]
+                ax.plot([r["bca_98.33_low"], r["bca_98.33_high"]], [-y, -y], color=colour, linewidth=0.9)
+                ax.plot([r["bca_95_low"], r["bca_95_high"]], [-y, -y], color=colour, linewidth=2.8,
+                        solid_capstyle="butt")
+                ax.plot(r["difference"], -y, linestyle="none", marker=marker, markersize=5, color=colour,
+                        markeredgecolor="white", markeredgewidth=0.7)
+                note = " (as in A)" if (family, r["B"], short) == ("B", "RF_raw", "RF") else ""
+                note += "" if r["seeds_agree"] else "\u2021"
+                ax.text(1.02, -y, r["verdict"] + note, transform=ax.get_yaxis_transform(), va="center", ha="left",
+                        fontsize=6.5)
+                ticks.append((-y, short))
+            y += 1.6
+        ax.axvline(0, color=INK, linewidth=0.9)
+        ax.set_yticks(*zip(*ticks))
+        ax.tick_params(axis="y", length=0)
+        ax.grid(axis="y", visible=False)
+        ax.set_ylim(-y + 0.7, 2.2)
+        margin = 0.6
+        ax.set_xlim(ends.min().min() - margin, ends.max().max() + margin)
+        ax.text(-0.25, 1.35, "headline has\nlower error", ha="right", va="center", fontsize=6.5, color=MUTED)
+        ax.text(0.25, 1.35, "reference has\nlower error", ha="left", va="center", fontsize=6.5, color=MUTED)
+        disagree = "" if part["seeds_agree"].all() else "\n\u2021 bootstrap seeds disagree, the weakest verdict counts"
+        ax.set_xlabel("difference in test RMSE (cycles)\nBCa interval: thick 95%, thin 98.33%" + disagree)
+        ax.spines["left"].set_visible(False)
+    return fig
+
+
+def plot_scatter(truth, predictions, low_rul=evaluate.LOW_RUL):
+    """Predicted against true RUL of the 100 test engines. `predictions` is {title: Series}, one column of panels each.
+
+    Full range above, RUL below `low_rul` enlarged below. Engines with a RUL below it differ in colour and marker.
+    """
+    low = truth < low_rul
+    highlight = SHORT_STYLE["RF"][0]
+    top, zoom_top = 150, 80
+    with plt.rc_context(STYLE):
+        fig, axes = plt.subplots(2, len(predictions), figsize=(COLUMN_WIDTH, 3.9), layout="constrained", sharey="row",
+                                 sharex="row")
+        for column, (title, pred) in enumerate(predictions.items()):
+            pred = pred.reindex(truth.index)
+            for row, ax in enumerate(axes[:, column]):
+                ax.plot([0, top], [0, top], color=INK, linewidth=0.8, label="predicted = true")
+                ax.plot(truth[~low], pred[~low], linestyle="none", marker="o", markersize=3, markerfacecolor="none",
+                        markeredgecolor=MUTED, markeredgewidth=0.7, label=f"RUL $\\geq$ {low_rul}")
+                ax.plot(truth[low], pred[low], linestyle="none", marker="s", markersize=3.4, color=highlight,
+                        markeredgecolor=INK, markeredgewidth=0.3, label=f"RUL < {low_rul}")
+                inside = low if row else low | ~low
+                error = ((pred[inside] - truth[inside]) ** 2).mean() ** 0.5
+                ax.set_title(f"{title}, RMSE {error:.2f}" if row == 0 else f"RUL < {low_rul}: RMSE {error:.2f}", loc="left")
+                limits = (low_rul + 2, zoom_top) if row else (top, top)
+                ax.set_xlim(0, limits[0])
+                ax.set_ylim(0, limits[1])
+                side = {"fontsize": 6.5, "color": MUTED, "transform": ax.transAxes}
+                ax.text(0.04, 0.80 if row == 0 else 0.95, "late", ha="left", va="top", **side)
+                ax.text(0.96, 0.05, "early", ha="right", va="bottom", **side)
+                if row == 0:
+                    ax.axhline(RUL_CAP, color=MUTED, linewidth=0.8, linestyle=(0, (4, 2)))
+                    ax.text(3, RUL_CAP + 2, f"cap = {RUL_CAP}", fontsize=6.5, color=MUTED, va="bottom")
+                    ax.set_xticks([0, 50, 100, 150])
+                    ax.set_yticks([0, 50, 100, 150])
+        for ax in axes[:, 0]:
+            ax.set_ylabel("predicted RUL (cycles)")
+        for ax in axes[1]:
+            ax.set_xlabel("true RUL (cycles)")
+        handles, labels = axes[0, 0].get_legend_handles_labels()
+        fig.legend(handles, labels, loc="outside upper center", ncols=3, frameon=False, handletextpad=0.4,
+                   columnspacing=1.2)
+    return fig
+
+
+def make_experiment3_figures(differences, truth, scatter):
+    figures = {"exp3_differences": plot_differences(differences), "exp3_scatter": plot_scatter(truth, scatter)}
+    for name, fig in figures.items():
+        save(fig, name)
+    return figures

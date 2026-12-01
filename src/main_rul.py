@@ -7,6 +7,7 @@ Usage: python src/main_rul.py [stage]
               already in results/results_log.csv are skipped, --force repeats them, --recheck repeats one Random Forest
               and one Gradient Boosting configuration and compares.
   exp2-test   opens the test set for the configurations declared in src/exp2_declared.py.
+  exp3        comparison: intervals, verdicts and error analysis from the saved predictions. Fits nothing, opens nothing.
   (none)      everything, in this order.
 
 A configuration that was opened before must give the logged numbers again, or the run stops.
@@ -44,7 +45,15 @@ def run_exp2_test():
     exp2_report.write_test_table()
 
 
-STAGES = {"exp1": run_exp1, "exp2-cv": run_exp2_cv, "exp2-test": run_exp2_test}
+def run_exp3():
+    import experiment3
+    print("Experiment 3: comparison, from the saved predictions")
+    table = experiment3.run()["differences"]
+    part = table[(table["metric"] == "test_rmse") & table["verdict"].notna()]
+    print(part[["family", "A", "B", "difference", "bca_98.33_low", "bca_98.33_high", "verdict"]].round(2).to_string(index=False))
+
+
+STAGES = {"exp1": run_exp1, "exp2-cv": run_exp2_cv, "exp2-test": run_exp2_test, "exp3": run_exp3}
 
 
 def main(arguments=None):
