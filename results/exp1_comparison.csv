@@ -1,0 +1,4 @@
+model,val_rmse,reported_val_rmse,test_rmse,reported_test_rmse,nasa_score,reported_nasa_score,low_rul_rmse,reported_low_rul_rmse,test_rmse_capped,cv_rmse,cv_rmse_fold_sd,cv_seeds,cv_rmse_seed_mean,cv_rmse_seed_sd
+Linear Regression,20.2074,20.21,21.8754,21.88,1307.551,1307.6,23.9139,,20.7939,21.1914,1.427,1,21.1914,
+Random Forest,17.0084,17.01,18.0842,18.08,912.563,912.6,16.4676,16.47,17.1001,18.4907,1.5363,5,18.4928,0.0049
+Gradient Boosting,16.9974,17.0,18.3737,18.37,1047.7288,1047.7,16.4865,16.49,17.3898,18.5294,1.5164,5,18.5292,0.0004
