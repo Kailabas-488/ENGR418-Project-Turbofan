@@ -43,7 +43,8 @@ def run_experiment1(source, say=print):
                     f"NASA score {row['nasa_score']:.1f}, RUL<50 {row['low_rul_rmse']:.2f}, "
                     f"capped {row['test_rmse_capped']:.2f}")
             say(f"{name}, seed {seed}: 5-fold CV RMSE {row['cv_rmse']:.2f} +/- {row['cv_rmse_fold_sd']:.2f}")
-            io.append_log([row])  # at once, so that no test opening can go unlogged if a later step fails
+            # at once, so that no test opening can go unlogged if a later step fails
+            io.log_opening(row) if row["test_opened"] else io.append_log([row])
 
     pred_table = pd.concat([truth, *predictions], axis=1).reset_index()
     io.write_csv(io.RESULTS / "exp1_test_predictions.csv", pred_table)

@@ -1,8 +1,12 @@
 """Append-only results log, and the tables generated from it."""
+import csv
+import io
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import sklearn
 
@@ -18,29 +22,112 @@ REFERENCE = ROOT / "reference" / "xdmanflow_saa_v1" / "results"
 
 LOG_COLUMNS = ["timestamp", "source", "experiment", "model", "feature_set", "window_N", "params", "seed",
                "cv_rmse", "cv_rmse_fold_sd", "val_rmse", "test_opened", "test_rmse", "nasa_score", "low_rul_rmse",
-               "test_rmse_capped", "sklearn_version"]
+               "test_rmse_capped", "sklearn_version",
+               "cv_split", "n_features", "cv_fit_rmse", "cv_low_rmse", "cv_low_bias", "cv_full_window_rmse",
+               "cv_testlike_rmse"]
+# A run is identified by these. Every choice (statistics, cycle, scaler, selector, k, PCA) is written into
+# feature_set, window_N or params, and the fold assignment into cv_split (empty in Experiment 1).
+IDENTITY = ["model", "feature_set", "window_N", "params", "seed", "cv_split"]
+METRICS = ["cv_rmse", "cv_rmse_fold_sd", "val_rmse", "test_rmse", "nasa_score", "low_rul_rmse", "test_rmse_capped"]
+
+
+def log_header(path=LOG):
+    with open(path, newline="") as f:
+        return next(csv.reader(f), [])
 
 
 def append_log(rows, path=LOG):
-    """Add rows to the log, stamped with time and library version. Existing rows are never touched."""
+    """Add rows to the log, stamped with time and library version. Existing rows are never touched.
+
+    A log written with other columns is refused, and nothing is written: see `migrate_log`.
+    """
     frame = pd.DataFrame(rows)
     unknown = set(frame.columns) - set(LOG_COLUMNS)
     if unknown:
         raise ValueError(f"columns not in the log: {sorted(unknown)}")
-    frame = frame.assign(timestamp=datetime.now().isoformat(timespec="seconds"), sklearn_version=sklearn.__version__)
     path = Path(path)
+    if path.exists() and log_header(path) != LOG_COLUMNS:
+        raise ValueError(f"{path.name} has other columns than LOG_COLUMNS: call results_io.migrate_log first")
+    frame = frame.assign(timestamp=datetime.now().isoformat(timespec="seconds"), sklearn_version=sklearn.__version__)
     path.parent.mkdir(parents=True, exist_ok=True)
-    frame.reindex(columns=LOG_COLUMNS).to_csv(path, mode="a", header=not path.exists(), index=False)
+    text = frame.reindex(columns=LOG_COLUMNS).to_csv(header=not path.exists(), index=False)
+    with open(path, "a", newline="") as f:
+        f.write(text)  # one write, so an interrupted run cannot leave half a row
+
+
+def migrate_log(path=LOG):
+    """Add the columns that LOG_COLUMNS gained since the log was written, empty for the old rows.
+
+    Works on the text of each field, so no logged value is parsed, rounded or reformatted. Columns are only ever added:
+    a log with a column that LOG_COLUMNS lacks is refused. Returns the added columns.
+    """
+    path = Path(path)
+    with open(path, newline="") as f:
+        header, *rows = list(csv.reader(f))
+    if set(header) - set(LOG_COLUMNS):
+        raise ValueError(f"would drop columns: {sorted(set(header) - set(LOG_COLUMNS))}")
+    if any(len(row) != len(header) for row in rows):
+        raise ValueError(f"{path.name} has rows that do not match its header")
+    if header == LOG_COLUMNS:
+        return []
+    text = io.StringIO()
+    writer = csv.writer(text, lineterminator="\n")
+    writer.writerow(LOG_COLUMNS)
+    for row in rows:
+        fields = dict(zip(header, row))
+        writer.writerow([fields.get(column, "") for column in LOG_COLUMNS])
+    temporary = path.with_suffix(".migrating")
+    temporary.write_text(text.getvalue())
+    os.replace(temporary, path)  # all or nothing
+    return [column for column in LOG_COLUMNS if column not in header]
+
+
+def read_csv(path):
+    """Read exactly what was written. The default parser of pandas can change the last digit of a number."""
+    return pd.read_csv(path, float_precision="round_trip")
 
 
 def read_log(path=LOG):
-    return pd.read_csv(path)
+    return read_csv(path)
+
+
+def same_run(log, row, experiment):
+    """Mask of the log rows with the identity of `row`. An empty field matches only an empty field."""
+    mask = log["experiment"] == experiment
+    for column in IDENTITY:
+        value = row.get(column, "")
+        if value is None or value == "" or pd.isna(value):
+            mask &= log[column].isna()
+        else:
+            mask &= log[column] == value
+    return mask
 
 
 def latest(log, experiment):
-    """The most recent row for each model and seed of an experiment. The log is in time order."""
+    """The most recent row of each run (see IDENTITY) of an experiment. The log is in time order."""
     rows = log[log["experiment"] == experiment]
-    return rows.drop_duplicates(["model", "feature_set", "window_N", "params", "seed"], keep="last")
+    return rows.drop_duplicates(IDENTITY, keep="last")
+
+
+def log_opening(row, path=LOG):
+    """Log one opening of the test set, and stop if it contradicts an earlier opening of the same configuration.
+
+    Every opening is logged, also a contradicting one. That one is filed under `<experiment>_mismatch`, so it can never
+    replace the first result in a table.
+    """
+    path = Path(path)
+    if path.exists():
+        log = read_log(path)
+        earlier = log[same_run(log, row, row["experiment"]) & (log["test_opened"] == True)]  # noqa: E712
+        for _, old in earlier.iterrows():
+            wrong = [m for m in METRICS if not pd.isna(old[m]) and not pd.isna(row.get(m, np.nan))
+                     and not np.isclose(row[m], old[m], rtol=1e-9, atol=0)]
+            if wrong:
+                append_log([{**row, "experiment": row["experiment"] + "_mismatch"}], path)
+                found = ", ".join(f"{m} {row[m]!r} (logged {old[m]!r})" for m in wrong)
+                raise RuntimeError(f"{row['model']}, {row['feature_set']}: this configuration was opened on "
+                                   f"{old['timestamp']} with other numbers: {found}")
+    append_log([row], path)
 
 
 def params_text(key):
