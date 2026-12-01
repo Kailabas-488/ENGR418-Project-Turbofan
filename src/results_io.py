@@ -84,12 +84,12 @@ def baseline_comparison_tex(table):
              r"\begin{tabular}{@{}llrrrrrr@{}}", r"\toprule",
              r" & & \multicolumn{2}{c}{Training engines} & \multicolumn{4}{c}{Test engines (last cycle)} \\",
              r"\cmidrule(lr){3-4} \cmidrule(l){5-8}",
-             r"Model & Source & Val. & 5-fold CV & RMSE & Score & RUL$<$50 & Capped \\", r"\midrule"]
+             r"Model & Source & Val. & CV & RMSE & Score & RUL$<$50 & Capped \\", r"\midrule"]
     for _, r in table.iterrows():
         short = "".join(word[0] for word in r["model"].split())
         lines.append(f"{short} & Reported & {_cell(r.reported_val_rmse, 2)} & -- & {_cell(r.reported_test_rmse, 2)} & "
                      f"{_cell(r.reported_nasa_score, 1)} & {_cell(r.reported_low_rul_rmse, 2)} & -- " + r"\\")
-        lines.append(f" & This work & {_cell(r.val_rmse, 2)} & ${_cell(r.cv_rmse, 2)} \\pm {_cell(r.cv_rmse_fold_sd, 2)}$ & "
+        lines.append(f" & This work & {_cell(r.val_rmse, 2)} & ${_cell(r.cv_rmse, 2)} {{\\pm}}{_cell(r.cv_rmse_fold_sd, 2)}$ & "
                      f"{_cell(r.test_rmse, 2)} & {_cell(r.nasa_score, 1)} & {_cell(r.low_rul_rmse, 2)} & "
                      f"{_cell(r.test_rmse_capped, 2)} " + r"\\")
     lines += [r"\bottomrule", r"\end{tabular}", ""]
