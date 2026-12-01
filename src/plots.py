@@ -128,10 +128,20 @@ def engineered_label(feature):
     return f"{feature_label(sensor)}, {statistic}" if statistic else feature_label(feature)
 
 
+def spread(values, gap):
+    """Label heights: the given ones, pushed apart until neighbours stand at least `gap` from each other."""
+    order = sorted(range(len(values)), key=lambda i: values[i])
+    out = list(values)
+    for lower, upper in zip(order, order[1:]):
+        out[upper] = max(out[upper], out[lower] + gap)
+    return out
+
+
 def plot_window_sweep(table):
     """CV RMSE against N, one line per model. The raw features stand at the left end of each line."""
     with plt.rc_context(STYLE):
         fig, ax = plt.subplots(figsize=(COLUMN_WIDTH, 2.6), layout="constrained")
+        ends = []
         for name, (short, colour, dash, marker) in MODEL_STYLE.items():
             part = table[table["model"] == name].assign(N=lambda t: t["window_N"].fillna(0)).sort_values("N")
             ax.errorbar(part["N"], part["cv_rmse"], yerr=part["vs_best_n_se"], color=colour, linestyle=dash,
@@ -139,13 +149,14 @@ def plot_window_sweep(table):
             chosen = part[part["chosen"] == True]  # noqa: E712  (empty for the raw row)
             ax.plot(chosen["N"], chosen["cv_rmse"], linestyle="none", marker="o", markersize=9, markerfacecolor="none",
                     markeredgecolor=INK, markeredgewidth=0.9)
-            ax.annotate(short, (part["N"].iloc[-1], part["cv_rmse"].iloc[-1]), xytext=(7, 0),
-                        textcoords="offset points", va="center")
+            ends.append((short, part["N"].iloc[-1], part["cv_rmse"].iloc[-1]))
+        for (short, x, _), y in zip(ends, spread([e[2] for e in ends], 0.7)):
+            ax.annotate(short, (x, y), xytext=(7, 0), textcoords="offset points", va="center")
         ax.plot([], [], linestyle="none", marker="o", markersize=7, markerfacecolor="none", markeredgecolor=INK,
                 label="chosen N")
         ax.set_xticks([0, 10, 20, 30, 40, 60, 80, 100], ["raw", "10", "20", "30", "40", "60", "80", "100"])
         ax.set_xlim(-4, 110)
-        ax.set_xlabel("window length N (cycles)")
+        ax.set_xlabel("window length N (cycles)\nbars: ± SE of the paired difference from the best N")
         ax.set_ylabel("CV RMSE (cycles)")
         fig.legend(loc="outside upper center", ncols=4, frameon=False, handlelength=2.4, columnspacing=1.2)
     return fig
@@ -189,8 +200,9 @@ def plot_engineered_importance(table, model="Random Forest", top=TOP_FEATURES):
             ax.grid(axis="y", visible=False)
             ax.tick_params(axis="y", length=0)
         left.set_yticks(list(y), [engineered_label(f) for f in part["feature"]])
-        left.set_title("Impurity", loc="left")
-        right.set_title("Permutation", loc="left")
+        short = MODEL_STYLE[model][0]
+        left.set_title(f"{short}, impurity", loc="left")
+        right.set_title(f"{short}, permutation", loc="left")
         left.set_xlabel("share of total\n(80 fitting engines)")
         right.set_xlabel("RMSE increase (cycles)\n(20 validation engines)")
     return fig
