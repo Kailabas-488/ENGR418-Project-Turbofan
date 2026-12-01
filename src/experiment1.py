@@ -57,3 +57,9 @@ def run_experiment1(source, say=print):
     io.write_text(io.REPORT_TABLES / "exp1_comparison.tex", io.baseline_comparison_tex(table))
     io.write_text(io.REPORT_TABLES / "exp1_error_by_zone.tex", io.error_zones_tex(zones))
     return table
+
+
+def figures():
+    """Draw the figures from the training data and the saved importance table."""
+    import plots  # here, so that running the experiment does not need a plotting backend
+    return plots.make_experiment1_figures(data.load_train(), pd.read_csv(io.RESULTS / "exp1_feature_importance.csv"))
