@@ -56,8 +56,9 @@ def test_readme_carries_the_test_table_of_experiment_2():
     assert f"NASA score from {nasa[rf, raw]:.1f} to {nasa[rf, head]:.1f}, {nasa[gb, raw]:.1f} to {nasa[gb, head]:.1f} and {nasa[lr, raw]:.1f} to {nasa[lr, head]:.1f}" in README.replace("\n  ", " ")
     low = table.set_index(["model", "role"])["low_rul_rmse"]
     assert f"RMSE falls from {low[rf, raw]:.2f} to {low[rf, head]:.2f} (RF)" in README.replace("\n  ", " ")
-    cycle_text = (f"helped GB ({t[gb, 'all']:.2f} to {t[gb, 'with_cycle']:.2f}) and hurt LR ({t[lr, 'all']:.2f} to "
-                  f"{t[lr, 'with_cycle']:.2f}) and RF ({t[rf, 'all']:.2f} to {t[rf, 'with_cycle']:.2f})")
+    cycle_text = (f"the RMSE with it is lower for GB ({t[gb, 'all']:.2f} to {t[gb, 'with_cycle']:.2f}) and higher for LR "
+                  f"({t[lr, 'all']:.2f} to {t[lr, 'with_cycle']:.2f}) and RF ({t[rf, 'all']:.2f} to "
+                  f"{t[rf, 'with_cycle']:.2f})")
     assert cycle_text in README.replace("\n  ", " ")
 
 
@@ -108,3 +109,154 @@ def test_readme_statements_of_experiment_2_match_the_results():
     assert (fin[fin["role"] != "raw"][[f"vs_raw_repeat_{i}" for i in (1, 2, 3)]] < 0).all().all()
     life = data.load_train().groupby("unit")["cycle"].transform("max")
     assert f"only {(data.load_train()['cycle'] >= 120).mean():.0%} of the training rows" in flat and life.max() > 0
+
+
+# --- Experiment 3 ---
+
+def exp3_csv(name):
+    return io.read_csv(io.RESULTS / f"exp3_{name}.csv")
+
+
+def families():
+    """The comparisons that carry a verdict, by family, headline and metric."""
+    return exp3_csv("differences").query("family != 'exploratory'").set_index(["family", "A", "metric"]).sort_index()
+
+
+MAIN_ROWS = {"LR_raw": "| Raw | LR |", "RF_raw": "| Raw | RF |", "GB_raw": "| Raw | GB |",
+             "LR_headline": "| Headline | LR |", "RF_headline": "| Headline | RF |", "GB_headline": "| Headline | GB |",
+             "LSTM": "| SAA v1 | LSTM |", "v2_LR": "| SAA v2 | LR, temporal |", "v2_RF": "| SAA v2 | RF, temporal |",
+             "v2_HGB": "| SAA v2 | Hist. GB, temporal |", "v2_MLP": "| SAA v2 | Windowed MLP |"}
+FAMILY_ROWS = {"A": "A: raw, same model", "B": "B: raw RF", "C": "C: LSTM", "D": "D: v2, same type"}
+
+
+def test_readme_carries_the_table_of_experiment_3():
+    table = exp3_csv("intervals").set_index(["key", "metric"])
+    for key, start in MAIN_ROWS.items():
+        cells = []
+        for metric, digits, ends in (("test_rmse", 2, 1), ("nasa_score", 1, 0), ("low_rul_rmse", 2, 1)):
+            r = table.loc[(key, metric)]
+            cells.append(f"{r['value']:.{digits}f} [{r['bca_95_low']:.{ends}f}, {r['bca_95_high']:.{ends}f}]")
+        assert f"{start} {' | '.join(cells)} | {table.loc[(key, 'test_rmse_capped'), 'value']:.2f} |" in README
+
+
+def test_readme_carries_every_verdict_with_its_difference_and_interval():
+    table = families()
+    for family, name in FAMILY_ROWS.items():
+        for model in ("LR", "RF", "GB"):
+            cells = []
+            for metric, digits in (("test_rmse", 2), ("nasa_score", 0), ("low_rul_rmse", 2)):
+                r = table.loc[(family, f"{model}_headline", metric)]
+                lower = " (LSTM lower)" if r["verdict"] != "not separated" and r["difference"] > 0 else ""
+                cells.append(f"{r['difference']:+.{digits}f} [{r['bca_98.33_low']:+.{digits}f}, "
+                             f"{r['bca_98.33_high']:+.{digits}f}] {r['verdict']}{lower}")
+            assert f"| {name} | {model} | {' | '.join(cells)} |" in README
+
+
+def test_readme_main_results_match_the_verdicts():
+    flat = README.replace("\n  ", " ").replace("\n", " ")
+    d = families()
+    verdict = {k: r["verdict"] for k, r in d.iterrows() if isinstance(r["verdict"], str)}
+    metrics = ("test_rmse", "nasa_score", "low_rul_rmse")
+    v = exp3_csv("intervals").set_index(["key", "metric"])["value"]
+    assert all(verdict[("A", f"{m}_headline", k)] == "separated" for m in ("LR", "RF", "GB") for k in metrics)
+    assert all(d.loc[("A", f"{m}_headline", k), "difference"] < 0 for m in ("LR", "RF", "GB") for k in metrics)
+    assert "Engineered features have a lower error than raw features: separated for all three models" in flat
+    for m in ("LR", "RF", "GB"):
+        assert f"{v[f'{m}_raw', 'test_rmse']:.2f} to {v[f'{m}_headline', 'test_rmse']:.2f} ({m})" in flat
+    assert all(verdict[("B", f"{m}_headline", k)] == "separated" for m in ("RF", "GB") for k in metrics)
+    assert all(verdict[("B", "LR_headline", k)] != "separated" for k in metrics)
+    in_favour = [(m, k) for m in ("LR", "RF", "GB") for k in metrics
+                 if verdict[("C", f"{m}_headline", k)] == "separated" and d.loc[("C", f"{m}_headline", k), "difference"] < 0]
+    assert in_favour == [] and "no headline is separated in its favor" in flat
+    assert [verdict[("C", "GB_headline", k)] for k in metrics] == ["suggestive", "suggestive", "not separated"]
+    assert {verdict[("C", "RF_headline", k)] for k in metrics} == {"not separated"}
+    assert [verdict[("C", "LR_headline", k)] for k in metrics] == ["not separated", "not separated", "separated"]
+    assert d.loc[("C", "LR_headline", "low_rul_rmse"), "difference"] > 0
+    assert f"separated ({v['LSTM', 'low_rul_rmse']:.2f} against {v['LR_headline', 'low_rul_rmse']:.2f})" in flat
+    assert {verdict[("D", f"{m}_headline", k)] for m in ("RF", "GB") for k in metrics} == {"not separated"}
+    assert {verdict[("D", "LR_headline", k)] for k in metrics} == {"separated"}
+    for m, ref in (("RF", "v2_RF"), ("GB", "v2_HGB"), ("LR", "v2_LR")):
+        pair = f"({v[f'{m}_headline', 'test_rmse']:.2f} against {v[ref, 'test_rmse']:.2f})"
+        assert pair in flat
+    by_seed = exp3_csv("verdicts_by_seed")
+    part = by_seed[(by_seed["A"] == "RF_headline") & (by_seed["B"] == "LSTM") & (by_seed["metric"] == "test_rmse")]
+    assert part["verdict"].value_counts().to_dict() == {"suggestive": 4, "not separated": 1}
+    assert abs(part["percentile_95_high"]).max() < 0.02
+    mixed = by_seed.groupby(["A", "B", "metric"])["verdict"].nunique()
+    assert mixed[mixed > 1].index.tolist() == [("RF_headline", "LSTM", "test_rmse")]
+
+
+def test_readme_statements_of_experiment_3_match_the_tables():
+    flat = README.replace("\n  ", " ").replace("\n", " ")
+    d = exp3_csv("differences").set_index(["family", "A", "B", "metric"])
+    pair = d.loc[("exploratory", "RF_headline", "GB_headline", "test_rmse")]
+    assert flat.count(f"{pair['difference']:.2f}") and f"from {pair['bca_95_low']:.2f} to {pair['bca_95_high']:+.2f}" in flat
+    assert f"95% interval {pair['bca_95_low']:.2f} to {pair['bca_95_high']:+.2f}" in flat
+    excludes = {m: not (d.loc[("exploratory", f"{m}_cycle", f"{m}_all", "test_rmse"), "bca_95_low"] < 0
+                        < d.loc[("exploratory", f"{m}_cycle", f"{m}_all", "test_rmse"), "bca_95_high"]) for m in ("LR", "RF", "GB")}
+    assert excludes == {"LR": True, "RF": False, "GB": True}
+    for m, text in (("LR", "LR ({:+.2f}, error higher"), ("GB", "GB ({:+.2f}, lower"), ("RF", "RF ({:+.2f})")):
+        assert text.format(d.loc[("exploratory", f"{m}_cycle", f"{m}_all", "test_rmse"), "difference"]) in flat
+
+    gain = exp3_csv("gain_by_zone").query("model == 'Random Forest'").set_index("zone")
+    share = gain["share_of_reduction"]
+    assert (f"RUL < 50 carry {share['RUL < 50']:.0%} of the reduction in squared error, 50 to 125 carry "
+            f"{share['50 to 125']:.0%}, above 125 {share['RUL > 125']:.0%}") in flat
+    low = gain.loc["RUL < 50"]
+    assert (f"bias falls from {low['raw_bias']:+.1f} to {low['headline_bias']:+.1f} cycles, and the RMSE from "
+            f"{low['raw_rmse']:.2f} to {low['headline_rmse']:.2f}") in flat
+    by_engine = exp3_csv("gain_by_engine").set_index("model")
+    rf = by_engine.loc["Random Forest"]
+    assert (f"raw RF on {rf['engines_with_smaller_error']:.0f} of 100 engines (LR "
+            f"{by_engine.loc['Linear Regression', 'engines_with_smaller_error']:.0f}, GB "
+            f"{by_engine.loc['Gradient Boosting', 'engines_with_smaller_error']:.0f})") in flat
+    assert (f"The {rf['raw_errors_over_30']:.0f} engines whose raw RF error is above 30 cycles carry "
+            f"{rf['share_from_raw_errors_over_30']:.0%} of the reduction. Errors above 30 fall from "
+            f"{rf['raw_errors_over_30']:.0f} to {rf['headline_errors_over_30']:.0f}.") in flat
+
+    worst = exp3_csv("worst_engines")
+    share = worst.groupby("key")["share_of_score"].sum()
+    assert (f"{share['RF_raw']:.0%} of the NASA score of raw RF, {share['RF_headline']:.0%} of the RF headline, "
+            f"{share['GB_headline']:.0%} of the GB headline and {share['LSTM']:.0%} of the LSTM") in flat
+    counts = worst[worst["key"] != "v2_LSTM"].groupby("unit")["key"].nunique()
+    assert counts[counts == counts.max()].index.tolist() == [15, 67]
+    assert f"five worst of {counts.max()} of the {worst['key'].nunique() - 1} models" in flat
+
+    bridge = exp3_csv("cv_to_test").set_index("key")
+    rf = bridge.loc["RF_headline"]
+    assert (f"every cycle ({rf['cv_rmse']:.2f}), one random cycle per engine ({rf['cv_testlike_rmse']:.2f}), the test engines "
+            f"({rf['test_rmse_capped']:.2f}), and the uncapped target ({rf['test_rmse']:.2f})") in flat
+    raised = (bridge[[c for c in bridge if c.startswith("step_")]] > 0).sum().tolist()
+    assert raised == [12, 4, 12] and "raise the RMSE in all 12 configurations, the middle one in 4 of them" in flat
+
+    cap = exp3_csv("cap").set_index("key")
+    assert f"has RMSE {cap.loc['perfect capped predictor', 'test_rmse']:.2f} on the uncapped RUL" in flat
+    above = cap["share_of_squared_error_above_cap"]
+    assert (f"carry {above['RF_headline']:.0%} of the squared error of the RF headline and {above['GB_headline']:.0%} of the "
+            "GB headline") in flat
+
+    largest = exp3_csv("largest_errors").query("rank == 1").set_index(["model", "side"])
+    rf, gb = (largest.loc[(m, "late")] for m in ("Random Forest", "Gradient Boosting"))
+    assert rf["unit"] == gb["unit"] == 67
+    assert (f"RF ({rf['error']:+.1f}) and GB ({gb['error']:+.1f}) is engine 67 (true RUL {rf['RUL']:.0f}, "
+            f"{rf['history_cycles']:.0f} cycles of history)") in flat
+    early = largest.xs("early", level="side")
+    assert early["unit"].tolist() == [12] * 3
+    assert f"engine 12 (true RUL {early['RUL'].iloc[0]}, {early['history_cycles'].iloc[0]} cycles)" in flat
+
+    part = exp3_csv("partial_windows").query("role == 'headline' and window_N == 60").set_index(["model", "history"])
+    few, many = ((part.xs(h, level="history")) for h in ("fewer than 60 cycles", "60 cycles or more"))
+    rf, gb = "Random Forest", "Gradient Boosting"
+    assert (f"{few.loc[rf, 'engines']} test engines have fewer than 60 cycles, so a partly filled window. Their RMSE is "
+            f"{few.loc[rf, 'rmse']:.2f} (RF headline) and {few.loc[gb, 'rmse']:.2f} (GB headline), against "
+            f"{many.loc[rf, 'rmse']:.2f} and {many.loc[gb, 'rmse']:.2f} for the other {many.loc[rf, 'engines']}") in flat
+    assert (f"mean RUL is {few.loc[rf, 'mean_RUL']:.0f} against {many.loc[rf, 'mean_RUL']:.0f}, and their smallest is "
+            f"{few.loc[rf, 'min_RUL']}") in flat
+
+
+def test_readme_claims_no_superiority_without_a_verdict_of_separated():
+    """Words that rank models stay out of the main results and of Experiment 3."""
+    part = README[README.index("### Main results"):README.index("### Experiment 1")]
+    part += README[README.index("### Experiment 3"):README.index("## Metrics")]
+    for word in ("beats", "beat ", "beaten", "outperform", "better", "best ", "state-of-the-art", "12.24"):
+        assert word not in part
