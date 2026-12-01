@@ -1,0 +1,37 @@
+model,roles,configuration,zone,engines,rmse,mean_error,late_engines,nasa_score
+Linear Regression,"headline, reduced",LR N=100 raw + mean + std + slope | PCA 99%,RUL < 50,30,14.712908744967596,7.449174495385421,21,111.42310530301015
+Linear Regression,"headline, reduced",LR N=100 raw + mean + std + slope | PCA 99%,50 <= RUL <= 125,59,15.838617205039705,2.4615044533459223,33,246.15069839392214
+Linear Regression,"headline, reduced",LR N=100 raw + mean + std + slope | PCA 99%,RUL > 125,11,27.314937392772222,-26.054941306557158,0,87.11027202385254
+Linear Regression,"headline, reduced",LR N=100 raw + mean + std + slope | PCA 99%,all,100,17.176175438005124,0.8209964323684334,54,444.68407572078473
+Linear Regression,all,LR N=100 raw + mean + std + slope,RUL < 50,30,15.476586905456884,7.46597584734366,18,128.07189356702133
+Linear Regression,all,LR N=100 raw + mean + std + slope,50 <= RUL <= 125,59,15.404989957210237,2.215597843115624,33,222.2816610013364
+Linear Regression,all,LR N=100 raw + mean + std + slope,RUL > 125,11,27.644667365933906,-26.18589900370819,0,90.6253512568224
+Linear Regression,all,LR N=100 raw + mean + std + slope,all,100,17.202835655232068,0.6665465912334149,51,440.9789058251801
+Linear Regression,with_cycle,LR N=100 raw + mean + std + cycle,RUL < 50,30,16.44900001319421,8.06392904428335,21,146.3237553926281
+Linear Regression,with_cycle,LR N=100 raw + mean + std + cycle,50 <= RUL <= 125,59,16.44469611588426,0.3817415194514974,31,250.93604144005164
+Linear Regression,with_cycle,LR N=100 raw + mean + std + cycle,RUL > 125,11,29.040407243985605,-27.357136220959454,0,109.98464563015332
+Linear Regression,with_cycle,LR N=100 raw + mean + std + cycle,all,100,18.2617467990241,-0.36487877454415096,52,507.24444246283286
+Random Forest,"headline, reduced",RF N=60 raw + mean + std + slope | rf_importance top 30,RUL < 50,30,4.555508591557625,1.8556976248535764,19,14.373427763007447
+Random Forest,"headline, reduced",RF N=60 raw + mean + std + slope | rf_importance top 30,50 <= RUL <= 125,59,15.091424367336282,4.333913566026099,37,262.6701982146486
+Random Forest,"headline, reduced",RF N=60 raw + mean + std + slope | rf_importance top 30,RUL > 125,11,17.32679440076128,-16.978424147006567,0,31.102422354035696
+Random Forest,"headline, reduced",RF N=60 raw + mean + std + slope | rf_importance top 30,all,100,13.176604220651193,1.2460916352407485,56,308.1460483316918
+Random Forest,all,RF N=60 raw + mean + std + slope,RUL < 50,30,4.755360660200818,1.9594225738277051,20,15.274055629444902
+Random Forest,all,RF N=60 raw + mean + std + slope,50 <= RUL <= 125,59,15.143938274622247,4.615188725449562,38,265.60804834309414
+Random Forest,all,RF N=60 raw + mean + std + slope,RUL > 125,11,17.323851136839505,-17.00644932161974,0,31.059826037664635
+Random Forest,all,RF N=60 raw + mean + std + slope,all,100,13.232789113430035,1.4400786947853812,58,311.9419300102037
+Random Forest,with_cycle,RF N=60 raw + mean + std + slope + cycle,RUL < 50,30,4.564169084594576,1.7387675066481905,20,14.459159237738813
+Random Forest,with_cycle,RF N=60 raw + mean + std + slope + cycle,50 <= RUL <= 125,59,15.166898597864115,2.2570035576555814,36,260.14155805620095
+Random Forest,with_cycle,RF N=60 raw + mean + std + slope + cycle,RUL > 125,11,20.82972157400384,-20.16092374000392,0,45.678188601798404
+Random Forest,with_cycle,RF N=60 raw + mean + std + slope + cycle,all,100,13.773036507587735,-0.36443926038918156,56,320.27890589573815
+Gradient Boosting,"headline, reduced",GB N=60 raw + mean + std + slope | rf_importance top 30,RUL < 50,30,4.738561057365615,1.3590841630987596,21,14.078918240134248
+Gradient Boosting,"headline, reduced",GB N=60 raw + mean + std + slope | rf_importance top 30,50 <= RUL <= 125,59,15.421770287224891,4.417266325241681,39,236.18153635313337
+Gradient Boosting,"headline, reduced",GB N=60 raw + mean + std + slope | rf_importance top 30,RUL > 125,11,16.033822911661805,-15.48682186155029,0,26.914616006365538
+Gradient Boosting,"headline, reduced",GB N=60 raw + mean + std + slope | rf_importance top 30,all,100,13.241437234810773,1.310361976051689,60,277.17507059963316
+Gradient Boosting,all,GB N=60 raw + mean + std + slope,RUL < 50,30,4.400728510635745,0.6790812905304886,18,12.165432808067763
+Gradient Boosting,all,GB N=60 raw + mean + std + slope,50 <= RUL <= 125,59,15.853457164063618,3.900610995063098,38,247.6686242539611
+Gradient Boosting,all,GB N=60 raw + mean + std + slope,RUL > 125,11,16.38700575061218,-15.96738036347432,0,28.14137785503622
+Gradient Boosting,all,GB N=60 raw + mean + std + slope,all,100,13.551184455250189,0.7486730342641991,56,287.9754349170651
+Gradient Boosting,with_cycle,GB N=60 raw + mean + std + slope + cycle,RUL < 50,30,4.416296621344341,0.22898937936821864,19,12.077161446322675
+Gradient Boosting,with_cycle,GB N=60 raw + mean + std + slope + cycle,50 <= RUL <= 125,59,13.718244120710843,2.513552137877402,37,190.943654302051
+Gradient Boosting,with_cycle,GB N=60 raw + mean + std + slope + cycle,RUL > 125,11,17.326780541272655,-16.651010013064692,0,31.682960087792353
+Gradient Boosting,with_cycle,GB N=60 raw + mean + std + slope + cycle,all,100,12.243661185356379,-0.2799185262789829,56,234.70377583616605
