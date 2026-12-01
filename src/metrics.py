@@ -9,6 +9,12 @@ EARLY_SCALE = 13.0  # d < 0: predicted RUL too low, engine serviced sooner than 
 LATE_SCALE = 10.0   # d > 0: predicted RUL too high, failure may come before service
 
 
+def nasa_penalties(*, y_true, y_pred):
+    """The penalty of each engine. `nasa_score` is their sum, and explains the direction."""
+    d = np.asarray(y_pred, dtype=float) - np.asarray(y_true, dtype=float)
+    return np.where(d < 0, np.exp(-d / EARLY_SCALE), np.exp(d / LATE_SCALE)) - 1.0
+
+
 def nasa_score(*, y_true, y_pred):
     """NASA/PHM08 asymmetric score, summed over engines. Lower is better, 0 is perfect.
 
@@ -19,8 +25,7 @@ def nasa_score(*, y_true, y_pred):
     The constants follow the stated intent of Saxena et al. (2008) and the baseline code.
     Eq. 11 in that paper prints them the other way round.
     """
-    d = np.asarray(y_pred, dtype=float) - np.asarray(y_true, dtype=float)
-    return float(np.sum(np.where(d < 0, np.exp(-d / EARLY_SCALE), np.exp(d / LATE_SCALE)) - 1.0))
+    return float(np.sum(nasa_penalties(y_true=y_true, y_pred=y_pred)))
 
 
 def rmse(*, y_true, y_pred):
