@@ -81,6 +81,14 @@ def compute(resamples=comp.RESAMPLES, say=print):
             **{name: build(predictions) for name, build in exp3_errors.TABLES.items()}}
 
 
+def write_tables():
+    """Rebuild the LaTeX tables from the saved result files. Resamples nothing, fits nothing, writes nothing in results/."""
+    tables = {name: io.read_csv(io.RESULTS / f"exp3_{name}.csv")
+              for name in ("intervals", "differences", "gain_by_zone", "cv_to_test")}
+    exp3_report.write_tex(tables)
+    return tables
+
+
 def run(say=print):
     """Write every table and figure of Experiment 3, and log the recomputed reference metrics if they are not yet."""
     predictions = preds.load()

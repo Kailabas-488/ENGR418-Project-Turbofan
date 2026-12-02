@@ -208,9 +208,10 @@ def test_the_main_table_prints_the_saved_numbers_of_the_right_model(position, ke
     assert label.startswith(key.split("_")[1] if key.startswith("v2") else key.split("_")[0])
 
 
-def test_the_main_table_says_what_the_features_of_v2_contain():
-    text = (io.REPORT_TABLES / "exp3_main.tex").read_text()
-    assert r"include \texttt{cycle}" in text and "headlines do not use it" in text
+@pytest.mark.parametrize("name", ["exp3_main", "exp3_verdicts"])
+def test_the_comparison_tables_are_bare_so_that_main_tex_holds_every_float_and_caption(name):
+    text = (io.REPORT_TABLES / f"{name}.tex").read_text()
+    assert r"\begin{table" not in text and r"\caption" not in text and r"\label" not in text
 
 
 def test_the_verdict_table_prints_the_saved_verdicts(differences):

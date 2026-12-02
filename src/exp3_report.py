@@ -8,25 +8,15 @@ from exp2_report import GENERATED
 SCATTER = {"Raw RF": "RF_raw", "RF headline": "RF_headline"}        # the benchmark model, fixed in advance
 MAIN_ROWS = (("Raw", ("LR_raw", "RF_raw", "GB_raw")), ("Headline", ("LR_headline", "RF_headline", "GB_headline")),
              ("SAA v1", ("LSTM",)), ("SAA v2", ("v2_LR", "v2_RF", "v2_HGB", "v2_MLP")))
-MAIN_CAPTION = (
-    r"Test results of the raw baselines, the headline configurations, the LSTM of SAA~v1~\cite{doudou2026saav1} and the "
-    r"models of SAA~v2~\cite{doudou2026saav2} on the 100 test engines. RMSE in cycles, lower is better in every column. "
-    r"Brackets: 95\% BCa bootstrap interval over the test engines (100,000 resamples), each fitted model held fixed. SAA "
-    r"rows are recomputed from the published per-engine predictions, one training run each. The features of SAA~v2 "
-    r"include \texttt{cycle}, the age of the engine (its importance table lists it). The headlines do not use it.")
-VERDICT_CAPTION = (
-    r"Differences between headline and reference, as headline minus reference: negative means that the headline has the "
-    r"lower error. Brackets: 98.33\% BCa interval (Bonferroni for the three comparisons of a family). Separated (sep.): the "
-    r"percentile and the BCa interval at 98.33\% exclude 0. Suggestive (sugg.): not separated, but both 95\% intervals exclude 0. "
-    r"Of five bootstrap seeds the weakest verdict counts. The intervals cover the choice of test engines only, and the rule "
-    r"was written after the test results were known.")
+# Captions and floats live in report/main.tex. The tables here are bare tabulars, like every other generated table.
 
 
-def floating(name, caption, tabular, star=True):
-    """A complete float, so that the caption is generated together with the numbers it explains."""
-    env = "table*" if star else "table"
-    return "\n".join([GENERATED, rf"\begin{{{env}}}[t]", rf"\caption{{{caption}}}", rf"\label{{tab:{name}}}", r"\centering",
-                      r"\footnotesize", tabular, rf"\end{{{env}}}", ""])
+def bare(tabular, note=""):
+    """A generated tabular, with an optional line of notes set under it in the same float."""
+    parts = [GENERATED, tabular]
+    if note:
+        parts.append(r"\par\smallskip\parbox{\linewidth}{\raggedright\scriptsize " + note + "}")
+    return "\n".join(parts + [""])
 
 
 def headline_label(key):
@@ -63,7 +53,7 @@ def main_tex(intervals):
             lines.append(" & ".join([source if j == 0 else "", row_label(key), cells(key, "test_rmse", 1),
                                      cells(key, "nasa_score", 0), cells(key, "low_rul_rmse", 1),
                                      cells(key, "test_rmse_capped", 2)]) + r" \\")
-    return floating("exp3_main", MAIN_CAPTION, "\n".join(lines + [r"\bottomrule", r"\end{tabular}"]))
+    return bare("\n".join(lines + [r"\bottomrule", r"\end{tabular}"]))
 
 
 def _only_bca_excludes_zero(r):
@@ -111,7 +101,7 @@ def verdict_tex(differences):
         note += r" $^{\ddagger}$~The bootstrap seeds disagree."
     if part.apply(_only_bca_excludes_zero, axis=1).any():
         note += r" $^{\S}$~The percentile interval at 98.33\% includes 0."
-    return floating("exp3_verdicts", VERDICT_CAPTION + " " + note, "\n".join(lines + [r"\bottomrule", r"\end{tabular}"]))
+    return bare("\n".join(lines + [r"\bottomrule", r"\end{tabular}"]), note)
 
 
 # --- one-column tables of the error analysis ---
