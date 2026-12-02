@@ -264,7 +264,7 @@ notebooks/ENGR418_RUL.ipynb
 | `src/models.py`, `src/evaluate.py`, `src/metrics.py` | models, engine-level splits and CV, test scoring, RMSE and NASA score |
 | `src/results_io.py`, `src/plots.py` | results log, generated tables, figures |
 | `notebooks/` | one notebook for the three experiments, executed |
-| `scripts/` | setup check, report check, table width measurement |
+| `scripts/` | setup check, report check (`check_report.py`, which also runs `check_numbers.py`: every number in the report text has to be a saved result or a declared constant), table width measurement |
 | `tests/` | unit tests and acceptance tests: `python -m pytest` |
 | `results/` | results log, per-engine predictions, tables, figures |
 | `data/` | FD001 files and data documentation |
