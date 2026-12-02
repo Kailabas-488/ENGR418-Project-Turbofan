@@ -1,5 +1,7 @@
 % Build:  cd report && latexmk -pdf -outdir=build main.tex
 % Limit:  4 to 6 pages, double column (course requirement).
+% Skeleton: headings match report/drafts/, every float is in place, TODO marks where Ian's text goes.
+% Numbers in the text are checked by scripts/check_numbers.py (run by scripts/check_report.py).
 \documentclass[conference]{IEEEtran}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
@@ -9,7 +11,7 @@
 
 \begin{document}
 
-\title{Turbofan Remaining Useful Life Prediction}
+\title{Turbofan Remaining Useful Life Prediction}  % TODO: choose the title (proposal in drafts/00_abstract.md)
 \author{\IEEEauthorblockN{Ian Su}
 \IEEEauthorblockA{School of Engineering, Faculty of Applied Science\\
 The University of British Columbia, Okanagan Campus\\
@@ -21,31 +23,118 @@ TODO
 \end{abstract}
 
 \section{Introduction}
-TODO
+TODO \cite{saxena2008damage,doudou2026saav1,doudou2026saav2}
 
 \section{Related Work}
-TODO: dataset and score \cite{saxena2008damage,saxena2008dataset}, RUL cap \cite{heimes2008rnn},
-baseline \cite{doudou2026saav1},
-closest prior work, which already reports rolling-window features \cite{doudou2026saav2},
-models \cite{breiman2001random,friedman2001greedy,pedregosa2011sklearn}.
+TODO \cite{saxena2008damage,saxena2008dataset,heimes2008rnn,zheng2017lstm,li2018cnn,ramasso2014benchmarking,
+doudou2026saav1,doudou2026saav2,breiman2001random,friedman2001greedy}
 
 \section{Methods}
-\subsection{Dataset and Target}
-TODO
+\subsection{Data and Target}
+TODO \cite{saxena2008dataset,heimes2008rnn}
+
 \subsection{Baselines}
-TODO: protocol reproduced from \cite{doudou2026saav1}
-\subsection{Degradation-Aware Features}
-TODO
-\subsection{Feature Selection and PCA}
-TODO
-\subsection{Evaluation Protocol}
+TODO \cite{doudou2026saav1,pedregosa2011sklearn}
+
+\subsection{Rolling-Window Features}
 TODO
 
+\subsection{Pipeline, Feature Selection and PCA}
+TODO
+
+\subsection{Choices by Cross-Validation}
+TODO \cite{varma2006bias}
+
+\subsection{Test Openings and Metrics}
+TODO: RMSE and NASA score equations \cite{saxena2008damage}
+
+\subsection{Paired Bootstrap and Verdicts}
+TODO \cite{efron1987better,efron1993introduction}
+
 \section{Results}
-% Tables: generate into report/tables/*.tex and \input them, so numbers are never typed by hand.
-% \input{tables/comparison.tex}
-TODO: own results beside the reported LSTM \cite{doudou2026saav1} and the published
-rolling-window results \cite{doudou2026saav2}
+\begin{table*}[t]
+\caption{TODO (must say that the features of SAA~v2 include \texttt{cycle} and the headlines do not;
+scripts/check\_report.py checks for the word)}
+\label{tab:main}
+\centering
+\footnotesize
+\input{tables/exp3_main}
+\end{table*}
+
+\subsection{Reproduction of the Baselines}
+TODO \cite{doudou2026saav1}
+
+\subsection{Window, Statistics and Engine Age}
+TODO
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{exp2_window_sweep}
+\caption{TODO}
+\label{fig:sweep}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{exp2_statistics_ablation}
+\caption{TODO}
+\label{fig:ablation}
+\end{figure}
+
+\subsection{Feature Selection and PCA}
+TODO
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{exp2_feature_importance}
+\caption{TODO}
+\label{fig:importance}
+\end{figure}
+
+\subsection{Test Results and Comparisons}
+TODO \cite{doudou2026saav1,doudou2026saav2}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{exp3_differences}
+\caption{TODO}
+\label{fig:differences}
+\end{figure}
+
+% Alternative to Fig.~\ref{fig:differences}, not both (same RMSE numbers). Two columns wide.
+% \begin{table*}[t]
+% \caption{TODO}
+% \label{tab:verdicts}
+% \centering
+% \footnotesize
+% \input{tables/exp3_verdicts}
+% \end{table*}
+
+\subsection{Error Analysis}
+TODO
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{exp3_scatter}
+\caption{TODO}
+\label{fig:scatter}
+\end{figure}
+
+\begin{table}[t]
+\caption{TODO}
+\label{tab:zones}
+\centering
+\footnotesize
+\input{tables/exp3_zones}
+\end{table}
+
+\begin{table}[t]
+\caption{TODO}
+\label{tab:bridge}
+\centering
+\footnotesize
+\input{tables/exp3_bridge}
+\end{table}
 
 \section{Conclusion}
 TODO
