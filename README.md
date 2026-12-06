@@ -1,6 +1,6 @@
 # Turbofan Remaining Useful Life Prediction (NASA C-MAPSS FD001)
 
-ENGR 418 Applied Machine Learning for Engineers, UBC Okanagan. Solo project by Ian Su.
+ENGR 418 Applied Machine Learning for Engineers UBCO. Name: Yi-An Su, Student ID:11348224
 
 > **Status:** Experiments 1 (baselines on raw features), 2 (rolling-window features, feature selection, PCA) and 3
 > (comparison with bootstrap intervals and error analysis) are finished. The report follows.
