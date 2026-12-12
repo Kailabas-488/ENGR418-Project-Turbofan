@@ -1,6 +1,6 @@
 """Every number in a report file has to be a saved result or a declared protocol constant.
 
-    python scripts/check_numbers.py report/main.tex report/drafts/*.md     (add --explain to see where each one is from)
+    python scripts/check_numbers.py report/main.tex     (add --explain to see where each one is from)
 
 A number passes when one of these holds:
 - a value of a result file, printed with the decimals the report's tables use for that kind of value
@@ -112,7 +112,7 @@ def _protocol():
 def _versions():
     lock = (ROOT / "requirements.lock.txt").read_text()
     found = {m.group(2): f"{m.group(1)}, requirements.lock.txt" for m in re.finditer(r"^([\w-]+)==([\d.]+)$", lock, re.M)}
-    found["3.12"] = "Python version of .venv (CLAUDE.md)"
+    found["3.12"] = "Python version of .venv (README setup)"
     return found
 
 
