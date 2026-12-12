@@ -29,3 +29,6 @@ report/drafts/
 
 # Out-of-fold predictions, rebuilt by `python src/main_rul.py exp2-cv --force`
 results/cache/
+
+# Presentation video: submitted on Canvas, too large for the repository
+Presentation/*.mp4
